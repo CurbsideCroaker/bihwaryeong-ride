@@ -15,8 +15,10 @@
     <button id="sound" type="button" aria-label="소리 켜기" aria-pressed="false">소리 켜기</button>
     <button id="pause" type="button" aria-label="일시정지">Ⅱ</button>
     <select id="quality" aria-label="3D 렌더링 화질" title="3D 렌더링 화질"><option value="auto">자동 화질</option><option value="1080">FHD</option><option value="1440">QHD</option></select>
-    <a href="drive/" id="manual">직접 운전</a>
+    <button type="button" id="manual" disabled aria-pressed="false">직접 운전</button>
   </nav>
+  <aside id="cockpit" hidden><output id="velocity" aria-label="속도">0 km/h</output><span class="keyguide">W 가속 · A D 조향 · S 제동</span><div class="pads"><button data-hand="left" aria-label="왼쪽 조향">◀</button><button data-hand="right" aria-label="오른쪽 조향">▶</button><button data-hand="brake">제동</button><button data-hand="throttle">가속</button></div></aside>
+  <a class="lightRide" href="drive/">경량 운전판</a>
   <div id="failure" role="alert" hidden><p>이 기기에서 고화질 3D 장면을 열 수 없습니다.</p><a href="drive/">가벼운 운전판 열기</a> · <button type="button" onclick="location.reload()">다시 시도</button></div>
   <audio id="track" preload="none" loop src="media/ride.m4a"></audio>
 </main>

@@ -345,11 +345,12 @@ function resize(w, h) {
 function draw(t, overrideWidth) {
   renderer.info.autoReset = false;
   renderer.info.reset();
-  const station = initialStation + distanceAt(t),
+  const station = handRide ? handBike.station : initialStation + distanceAt(t),
     s = wrap(station, routeLength),
-    x = roadX(s),
+    x = handRide ? handBike.x : roadX(s),
     base = roadY(s),
-    heading = axis(s);
+    heading = handRide ? handBike.yaw : axis(s);
+  if(handRide)t=handClock;
   const globalZ = -Math.floor(station / routeLength) * routeLength;
   scenery[0].position.z = globalZ-(s>9640?2352:s>9060?1836:s>8590?1368:s>8135?912:s>7600?456:0);
   scenery[1].position.z = globalZ + L;
@@ -369,13 +370,14 @@ function draw(t, overrideWidth) {
   const yawAxis = V(0, 1, 0),
     pitch = Math.atan((roadY(s + 0.18) - roadY(s - 0.18)) / 0.36);
   bike.position.set(x, base + 0.042, globalZ - s);
-  const speed=rideSpeed(t);
+  const speed=handRide?handBike.speed:rideSpeed(t);
   const bend=(axis(s+1.15)-axis(s-1.15))/2.3;
   const aheadBend=(axis(s+2.85)-axis(s+.55))/2.3;
-  const bank=clamp(Math.atan(speed*speed*bend/9.81),-.29,.29);
-  const tuck=(speed-travelRate)/surgeSpeed;
+  const bank=handRide?handBike.bank:clamp(Math.atan(speed*speed*bend/9.81),-.29,.29);
+  const tuck=clamp((speed-travelRate)/surgeSpeed,-.4,1);
   bike.rotation.set(pitch,heading,bank,"YXZ");
-  poseRide(t,station,speed,tuck,bank,aheadBend);
+  poseRide(t,station,speed,tuck,bank,handRide?Math.tan(handBike.steer)/1.43:aheadBend);
+  wheels[1].rotation.y=handRide?handBike.steer:0;
   cloakClock.value=t;
   cloakPush.value=bank/.29;
   const windPhase=t*5.1+1.2*(distanceAt(t)-t*travelRate)/surgeSpeed;
@@ -751,6 +753,14 @@ function draw(t, overrideWidth) {
   camera.fov+=basinRun*(3.1+3.4*gateLook+5.*overGate);
   camera.fov+=lakeRun*(4.1+4.4*lakeTurn+2.5*lampVista);
   camera.fov+=cedarRun*(3.7+4.6*rootView+3.2*ridgeView);
+  if(handRide){
+    const follow=V(.36,1.95,4.85).applyAxisAngle(yawAxis,heading+orbit);
+    camera.position.copy(bike.position).add(follow);
+    camera.position.y=Math.max(camera.position.y,roadY(globalZ-camera.position.z)+1.35);
+    aim.copy(bike.position).add(V(0,1.04,-3.1).applyAxisAngle(yawAxis,heading));
+    camera.fov=58+Math.min(7,speed*.25);
+    camera.up.set(0,1,0);
+  }
   camera.lookAt(aim);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
@@ -774,6 +784,7 @@ function draw(t, overrideWidth) {
       0,
       1,
     );
+  if(handRide)width=clamp(.10+userWidth,0,.55);
   let spread = 1 + 0.72 * width,
     k = 0.3 * width * width;
   camera.position.sub(anchor).divideScalar(spread).add(anchor);
@@ -1116,7 +1127,23 @@ if (!capture) {
     sounding = false;
   const track = document.querySelector("#track"),
     soundButton = document.querySelector("#sound");
+  const handSwitch=document.querySelector('#manual'),cockpit=document.querySelector('#cockpit'),velocity=document.querySelector('#velocity');
+  setupHandInputs();
+  const toggleDriving=()=>{
+    handRide=!handRide;clearHands();priorTime=NaN;
+    if(handRide){
+      handBike.place(initialStation+distanceAt(sec));handBike.speed=rideSpeed(sec);handClock=sec;
+    }else{sec=roadTime(handBike.station);driveSound(sec,false);}
+    handSwitch.setAttribute('aria-pressed',String(handRide));handSwitch.textContent=handRide?'자동 주행':'직접 운전';
+    cockpit.hidden=!handRide;desiredOrbit=0;orbit=0;syncSound();
+  };
   const syncSound = () => {
+    if(handRide){
+      track.pause();
+      if(sounding!==handEngine.enabled)handEngine.toggle().then(()=>driveSound(sec,sounding&&playing)).catch(()=>{});
+      driveSound(sec,sounding&&playing);return;
+    }
+    driveSound(sec,false);
     if (!sounding || !playing) {
       track.pause();
       return;
@@ -1133,6 +1160,7 @@ if (!capture) {
   chapterMenu.onkeydown=e=>e.stopPropagation();
   chapterMenu.onchange=()=>{
     sec=Number(chapterMenu.value);priorTime=-10;
+    if(handRide){handBike.place(initialStation+distanceAt(sec));handClock=sec;clearHands();}
     draw(sec);syncSound();
   };
   soundButton.onclick = () => {
@@ -1146,12 +1174,17 @@ if (!capture) {
   document.querySelector("nav").hidden = false;
   const pause = () => {
     playing = !playing;
+    clearHands();
     button.textContent = playing ? "Ⅱ" : "▶";
     button.setAttribute("aria-label", playing ? "일시정지" : "재생");
     syncSound();
   };
   button.onclick = pause;
+  handSwitch.onclick=toggleDriving;
   addEventListener("keydown", (e) => {
+    if(handRide&&handKeys[e.code])return;
+    if(e.target?.tagName==='SELECT' || (e.target?.tagName==='BUTTON'&&e.code==='Space'))return;
+    if(handRide&&e.code==='KeyP'&&!e.repeat){pause();return;}
     if (e.code === "Space") {
       e.preventDefault();
       pause();
@@ -1222,18 +1255,26 @@ if (!capture) {
       draw(window.rideHost.current().time);
       const opening=window.rideHost.current();
       sec=opening.time;playing=opening.playing;sounding=opening.sound;last=performance.now();
-      draw(sec);window.rideHost.ready();syncSound();openingFrame=false;
+      draw(sec);window.rideHost.ready();handSwitch.disabled=false;
+      if(new URLSearchParams(location.search).get('drive')==='1')toggleDriving();else syncSound();
+      window.movie.handState=()=>({active:handRide,speed:handBike.speed,station:handBike.station,lane:handBike.x-roadX(handBike.station),steer:handBike.steer,brake:handBike.brake});
+      openingFrame=false;
       requestAnimationFrame(cycle);return;
     }
     let dt = Math.min(0.13, (now - last) / 1000);
     last = now;
-    if (playing) sec += dt;
+    if(playing&&handRide){
+      handBike.update(dt,handControls());handClock+=dt;sec=roadTime(handBike.station);
+      const value=Math.round(handBike.speed*3.6)+' km/h';
+      if(velocity.value!==value)velocity.value=value;
+    }else if(playing)sec+=dt;
+    if(handRide)driveSound(sec,sounding&&playing);
     // Playback and menu seeks are nonnegative. Keep exact chapter-start seconds while paused.
     const chapterTime=sec % lapSeconds;
     const chapter=window.RIDE_CHAPTERS.findLastIndex(([start])=>start<=chapterTime);
     if(chapterMenu.selectedIndex!==chapter)chapterMenu.selectedIndex=chapter;
     if (
-      sounding &&
+      sounding && !handRide &&
       playing &&
       Math.abs(track.currentTime - (sec % lapSeconds)) > 0.65
     )
