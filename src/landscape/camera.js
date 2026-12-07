@@ -1252,11 +1252,26 @@ if (!capture) {
   let openingFrame=true;
   function cycle(now) {
     if(openingFrame){
-      draw(window.rideHost.current().time);
+      const initialDrive=window.rideHost.handoff();
+      draw(initialDrive?.ready?roadTime(initialDrive.station):window.rideHost.current().time);
       const opening=window.rideHost.current();
       sec=opening.time;playing=opening.playing;sounding=opening.sound;last=performance.now();
-      draw(sec);window.rideHost.ready();handSwitch.disabled=false;
-      if(new URLSearchParams(location.search).get('drive')==='1')toggleDriving();else syncSound();
+      const transfer=window.rideHost.handoff();
+      if(transfer?.ready){
+        sec=roadTime(transfer.station);playing=!transfer.paused;sounding=transfer.sound;
+        button.textContent=playing?'Ⅱ':'▶';button.setAttribute('aria-label',playing?'일시정지':'재생');
+        soundButton.textContent=sounding?'소리 끄기':'소리 켜기';
+        soundButton.setAttribute('aria-pressed',String(sounding));soundButton.setAttribute('aria-label',soundButton.textContent);
+      }
+      handSwitch.disabled=false;
+      if(new URLSearchParams(location.search).get('drive')==='1'){
+        toggleDriving();
+        if(transfer?.ready){
+          handBike.place(transfer.station);handBike.x+=transfer.lane;
+          handBike.yaw=transfer.yaw;handBike.speed=transfer.speed;handBike.steer=transfer.steer;handBike.bank=transfer.bank;
+        }
+      }else syncSound();
+      draw(sec);window.rideHost.ready();window.rideHost.finishHandoff();
       window.movie.handState=()=>({active:handRide,speed:handBike.speed,station:handBike.station,lane:handBike.x-roadX(handBike.station),steer:handBike.steer,brake:handBike.brake});
       openingFrame=false;
       requestAnimationFrame(cycle);return;

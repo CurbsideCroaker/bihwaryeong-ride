@@ -24,6 +24,10 @@ try{
   }
 }catch{}
 shownCamera=chosenCamera;
+const warmStart=location.search==='?warm=1'&&window.parent!==window;
+if(warmStart){autoDrive=false;shownCamera=chosenCamera='drive';}
+let starterFrozen=false,starterAnnounced=false;
+window.freezeStarter=()=>{starterFrozen=true;if(vehicle)sound.update(vehicle,false);};
 function saveModes(){
   try{localStorage.setItem('bihwa-phone-modes-v1',JSON.stringify({autoDrive,camera:chosenCamera,framing}));}catch{}
 }
@@ -156,7 +160,7 @@ function meters(){
   const dist=(s/1000).toFixed(2)+' / '+(course.length/1000).toFixed(2)+' km';if($('#distance').textContent!==dist)$('#distance').textContent=dist;
 }
 function tick(now){
-  requestAnimationFrame(tick);if(fatal||document.hidden||!vehicle||!body)return;
+  requestAnimationFrame(tick);if(starterFrozen||fatal||document.hidden||!vehicle||!body)return;
   const ms=now-prev;if(ms<31.3)return;prev=now;
   let have=requestViews();if(fatal)return;
   if(have){
@@ -200,6 +204,12 @@ async function start(){
   menu.replaceChildren(...c.chapters.map((r,i)=>new Option(r[1],String(i))));requestViews();
   body=(await model).scene;front=body.getObjectByName('front-wheel');rear=body.getObjectByName('rear-wheel');bars=body.getObjectByName('bars');top=body.getObjectByName('rider');
   body.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;const e=o.material.emissive;if(e?.r>.85 && e.g<.15 && e.b<.09)brakeLamp=o.material;}});scene.add(body);prev=performance.now();requestAnimationFrame(tick);
-  window.phoneRide={state:()=>({ready,paused,fatal,autoDrive,chosenCamera,shownCamera,field:cam.fov,eye:cam.position.toArray(),rotation:cam.quaternion.toArray(),adjust:{...framing[shownCamera]},speed:vehicle.speed,station:vehicle.station,lane:vehicle.x-road.x(vehicle.station),steer:vehicle.steer,bank:vehicle.bank,brake:vehicle.brake,throttle:vehicle.throttle,chapter,tiles:views.loaded.size,frames:redraws,draws:render.info.render.calls,triangles:render.info.render.triangles,front:front?.rotation.y,frameSize:[canvas.width,canvas.height],frameMs:[...frameCosts],held:{...input}})};
+  window.phoneRide={state:()=>({ready,paused,fatal,autoDrive,chosenCamera,shownCamera,sound:sound.enabled,yaw:vehicle.yaw,field:cam.fov,eye:cam.position.toArray(),rotation:cam.quaternion.toArray(),adjust:{...framing[shownCamera]},speed:vehicle.speed,station:vehicle.station,lane:vehicle.x-road.x(vehicle.station),steer:vehicle.steer,bank:vehicle.bank,brake:vehicle.brake,throttle:vehicle.throttle,chapter,tiles:views.loaded.size,frames:redraws,draws:render.info.render.calls,triangles:render.info.render.triangles,front:front?.rotation.y,frameSize:[canvas.width,canvas.height],frameMs:[...frameCosts],held:{...input}})};
+  if(warmStart){
+    $('#driveMode').hidden=true;$('#cameraMode').hidden=true;$('#frameButton').hidden=true;
+    while(menu.options.length>115)menu.remove(menu.options.length-1);
+    const announce=()=>{if(ready){if(!starterAnnounced){starterAnnounced=true;parent.postMessage('ride-ready',location.origin);}}else requestAnimationFrame(announce);};
+    requestAnimationFrame(announce);
+  }
 }
 start().catch(e=>failure(e,true));

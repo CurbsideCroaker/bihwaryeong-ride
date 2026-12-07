@@ -5,6 +5,16 @@ const soundButton=document.querySelector('#sound');
 const qualityMenu=document.querySelector('#quality');
 const track=document.querySelector('#track');
 let live=false, failed=false, openingPaused=false, soundOn=false;
+const startDriving=new URLSearchParams(location.search).get('drive')==='1';
+let starter=null,starterActive=false,transferring=false;
+function starterState(){
+  try{return starter?.contentWindow?.phoneRide?.state()||null;}catch{return null;}
+}
+function closeStarter(){
+  if(!starter)return;
+  starter.remove();starter=null;transferring=false;
+  document.querySelector('#land').focus({preventScroll:true});
+}
 try{qualityMenu.value=localStorage.getItem('bihwa-quality')||'auto';}catch{}
 if(!qualityMenu.value)qualityMenu.value='auto';
 qualityMenu.addEventListener('change',()=>{
@@ -34,6 +44,26 @@ soundButton.onclick=()=>{
 };
 window.rideHost={
   current:()=>({time:opening.currentTime||0,playing:!openingPaused,sound:soundOn}),
+  handoff:()=>starterState(),
+  finishHandoff:()=>{
+    document.body.classList.remove('starting-drive');
+    if(!starter)return;
+    if(!starterState()?.ready){closeStarter();return;}
+    starter.contentWindow.freezeStarter();
+    starter.classList.add('dismiss');transferring=true;
+    setTimeout(()=>{
+      if(transferring&&!Object.values(starterState()?.held||{}).some(Boolean))closeStarter();
+    },500);
+  },
+  carryInput:()=>{
+    if(!transferring)return null;
+    const held=starterState()?.held;
+    if(held&&Object.values(held).some(Boolean))return held;
+    return null;
+  },
+  releaseStarter:()=>{
+    if(transferring&&!Object.values(starterState()?.held||{}).some(Boolean))closeStarter();
+  },
   dimensions:()=>{
     const w=innerWidth,h=innerHeight,tier=qualityMenu.value;
     const physical=Math.min(2,devicePixelRatio||1);
@@ -54,12 +84,14 @@ window.rideHost={
   },
   failure:()=>{
     if(failed)return;
-    failed=true;statusLabel.hidden=true;document.querySelector('#failure').hidden=false;
+    failed=true;
+    if(starterActive){statusLabel.hidden=false;statusLabel.textContent='경량 운전 중';return;}
+    statusLabel.hidden=true;document.querySelector('#failure').hidden=false;
   }
 };
 document.querySelector('#land').addEventListener('webglcontextlost',()=>window.rideHost.failure());
 window.addEventListener('error',e=>{if(!live&&e.message)window.rideHost.failure();});
-startOpening();
+document.querySelector('#land').tabIndex=-1;
 // Give the opening shot a chance to paint before desktop shaders and models initialize.
 const loadScene=async()=>{
   try{
@@ -70,4 +102,23 @@ const loadScene=async()=>{
     script.src='scene.js';script.onerror=window.rideHost.failure;document.body.append(script);
   }catch{window.rideHost.failure();}
 };
-Promise.race([new Promise(resolve=>opening.addEventListener('playing',resolve,{once:true})),new Promise(resolve=>setTimeout(resolve,700))]).then(loadScene);
+if(startDriving){
+  document.body.classList.add('starting-drive');
+  statusLabel.textContent='운전 준비 중';
+  starter=document.createElement('iframe');starter.id='starter';starter.title='고화질 장면 준비 중 운전';starter.allow='autoplay';
+  let launch;
+  const firstDrive=new Promise(resolve=>{launch=resolve;});
+  window.addEventListener('message',e=>{
+    if(e.origin!==location.origin||!starter||e.source!==starter.contentWindow||e.data!=='ride-ready'||live)return;
+    starterActive=true;starter.classList.add('shown');opening.hidden=true;
+    statusLabel.textContent=failed?'경량 운전 중':'고화질 장면 준비 중';
+    if(failed){document.querySelector('#failure').hidden=true;statusLabel.hidden=false;}
+    starter.focus();launch();
+  });
+  starter.src='drive/?warm=1';document.querySelector('#ride').prepend(starter);
+  // The rider can start steering before constructing the full landscape.
+  Promise.race([firstDrive,new Promise(resolve=>setTimeout(resolve,8500))]).then(loadScene);
+}else{
+  opening.src='opening.mp4';startOpening();
+  Promise.race([new Promise(resolve=>opening.addEventListener('playing',resolve,{once:true})),new Promise(resolve=>setTimeout(resolve,700))]).then(loadScene);
+}

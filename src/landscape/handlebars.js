@@ -12,6 +12,9 @@ function roadTime(station){
 }
 function handControls(){
   const result={left:0,right:0,throttle:0,brake:0};
+  const carry=window.rideHost.carryInput();
+  if(carry)Object.assign(result,carry);
+  else window.rideHost.releaseStarter();
   for(const code of heldKeys)result[handKeys[code]]=1;
   for(const action of heldTouches.values())result[action]=1;
   return result;
