@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#151b1a"><meta name="description" content="교토의 산사에서 호즈강까지 이어지는 비화령. 오토바이에 올라 115개 풍경을 달려보세요.">
+<title>비화령 · 고갯바람과 물소리</title>
+<link rel="icon" href="data:,"><link rel="preload" as="image" href="opening.jpg"><link rel="stylesheet" href="ride.css">
+</head><body>
+<main id="ride">
+  <canvas id="land" aria-label="비화령 3D 주행. 드래그로 둘러보고 휠 또는 두 손가락으로 화각을 조절합니다."></canvas>
+  <video id="opening" poster="opening.jpg" preload="auto" autoplay playsinline muted src="opening.mp4" aria-label="산길 주행 도입부"></video>
+  <header><h1>비화령</h1><span id="loading" role="status">3D 산길 준비 중</span></header>
+  <a class="credit" href="https://github.com/CurbsideCroaker/bihwaryeong-ride/blob/main/credits/landscape.md" target="_blank" rel="noopener">지형 · GSI</a>
+  <nav aria-label="주행 설정">
+    <select id="chapter" aria-label="주행 장면 선택" title="주행 장면 선택" disabled><option>비 갠 등롱 골목</option></select>
+    <button id="sound" type="button" aria-label="소리 켜기" aria-pressed="false">소리 켜기</button>
+    <button id="pause" type="button" aria-label="일시정지">Ⅱ</button>
+    <select id="quality" aria-label="3D 렌더링 화질" title="3D 렌더링 화질"><option value="auto">자동 화질</option><option value="1080">FHD</option><option value="1440">QHD</option></select>
+    <a href="drive/" id="manual">직접 운전</a>
+  </nav>
+  <div id="failure" role="alert" hidden><p>이 기기에서 고화질 3D 장면을 열 수 없습니다.</p><a href="drive/">가벼운 운전판 열기</a> · <button type="button" onclick="location.reload()">다시 시도</button></div>
+  <audio id="track" preload="none" loop src="media/ride.m4a"></audio>
+</main>
+<script src="boot.js"></script>
+</body></html>

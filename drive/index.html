@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><meta name="theme-color" content="#171c1d"><title>비화령 · 산길 주행</title><link rel="stylesheet" href="ride.css"></head>
+<body><main id="ride"><canvas id="view" aria-label="산길을 달리는 오토바이와 이동하는 풍경"></canvas><canvas id="dissolve" aria-hidden="true"></canvas>
+<header><div class="marker"><span class="seal" aria-hidden="true">飛花</span><div><h1><a href="../" style="color:inherit;text-decoration:none" title="고화질 풍경 주행으로 돌아가기">비화령</a></h1><label class="route"><select id="chapter" aria-label="주행 구간 선택" disabled><option>산길 불러오는 중</option></select><span aria-hidden="true">⌄</span></label></div></div>
+<div class="menu"><button id="sound" aria-label="엔진음 켜기" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="soundmark" d="m17 10 4 4m0-4-4 4"/></svg></button><button id="pause" aria-label="일시정지" disabled><svg viewBox="0 0 24 24"><path id="pausemark" d="M8 5v14m8-14v14"/></svg></button></div></header>
+<section id="modebar" aria-label="주행 방식과 카메라">
+<button id="driveMode" aria-pressed="false" aria-label="자동 운전 전환" title="주행 방식 전환"><span class="swap" aria-hidden="true">⇄</span><span id="driveText">수동 운전</span></button>
+<button id="cameraMode" aria-pressed="false" aria-label="풍경 자동 연출 전환" title="카메라 전환"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3"/></svg><span id="cameraText">운전 시점</span></button>
+<button id="frameButton" aria-expanded="false" aria-controls="framePanel" title="시점 조정">시점 조정</button>
+</section>
+<section id="framePanel" aria-label="카메라 구도 조정" hidden>
+<label for="zoom">화각</label><input type="range" id="zoom" min="-1" max="1" step=".05" value="0" aria-label="화각, 왼쪽은 넓게 오른쪽은 가깝게">
+<label for="pan">좌우 구도</label><input type="range" id="pan" min="-1" max="1" step=".05" value="0" aria-label="좌우 구도">
+<div><button id="frameReset">기본 구도</button><button id="frameDone">닫기</button></div>
+</section>
+<div id="meter"><strong id="speed">0</strong><small>km/h</small></div><div id="distance">0.00 / 10.32 km</div>
+<div class="controls" role="group" aria-label="운전 조작"><div class="pair steer"><button data-action="left" aria-label="왼쪽 조향"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><button data-action="right" aria-label="오른쪽 조향"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></div>
+<div class="pair pedals"><button data-action="brake">제동</button><button data-action="throttle">가속</button></div></div>
+<div id="notice" role="status"></div><div id="overlay"><div class="card"><h2 id="heading">산길을 여는 중</h2><p id="detail">첫 풍경과 오토바이를 불러오고 있습니다.</p><button id="resume" hidden>계속 주행</button></div></div></main><script defer src="app.js"></script></body></html>
